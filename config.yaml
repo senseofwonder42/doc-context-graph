@@ -3,9 +3,21 @@
 
 log_level: INFO
 
-# --- LLM / VLM backend (OpenAI-compatible). Must support vision for VLM features.
+# --- LLM / VLM backend
+# "openai_compatible" (OpenRouter, vLLM... with LLM_API_KEY) or "cnp" (CNP LLM gateway)
+llm_provider: openai_compatible
 llm_model: google/gemini-2.5-flash
+# llm_vision_model: model used for calls with images (defaults to llm_model)
 llm_base_url: https://openrouter.ai/api/v1
+
+# CNP gateway example (secrets and LAB_CONFIG__* go in .env, see README):
+# llm_provider: cnp
+# llm_model: dl-gpt-6-astra-2026-09-03          # reasoning model, also VLM
+# llm_vision_model: dl-gpt-6-astra-2026-09-03
+# cnp_concurrency: 3
+# cnp_retries: 3
+# cnp_max_tokens_param: none     # validated setup sends no output limit / temperature
+# cnp_send_temperature: false
 llm_max_retries: 3
 llm_temperature: 0.0
 llm_max_output_tokens: 4096

@@ -9,6 +9,7 @@ import networkx as nx
 from loguru import logger
 from pydantic import BaseModel, Field
 
+from doc_context.indexing.llm.errors import safe_error
 from doc_context.indexing.prompts import render
 from doc_context.text import truncate
 
@@ -87,7 +88,7 @@ async def add_llm_relations(
             try:
                 result = await llm.acomplete_structured(messages, RelationJudgment)
             except Exception as exc:  # noqa: BLE001
-                logger.warning("relation classification failed for {} / {}: {}", a, b, exc)
+                logger.warning("relation classification failed for {} / {}: {}", a, b, safe_error(exc))
                 return None
         return a, b, result
 

@@ -6,6 +6,7 @@ from typing import Any, Literal
 
 from loguru import logger
 
+from doc_context.indexing.llm.errors import safe_error
 from doc_context.indexing.llm.protocol import LLMClient
 from doc_context.indexing.observability import observe
 from doc_context.indexing.pdf.reader import Page
@@ -110,7 +111,7 @@ async def check_title_appearance_in_start_concurrent(
             logger.error(
                 "check_title_appearance_in_start error for {}: {}",
                 item["title"],
-                result,
+                safe_error(result),
             )
             item["appear_start"] = "no"
         else:
@@ -268,7 +269,7 @@ async def fix_incorrect_toc(
     results: list[dict[str, Any]] = []
     for item, result in zip(incorrect_results, raw_results, strict=False):
         if isinstance(result, BaseException):
-            logger.error("fix_incorrect_toc error for {}: {}", item, result)
+            logger.error("fix_incorrect_toc error for {}: {}", item.get("title"), safe_error(result))
         else:
             results.append(result)
 

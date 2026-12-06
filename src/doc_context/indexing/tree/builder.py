@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 from loguru import logger
 
+from doc_context.indexing.llm.errors import safe_error
 from doc_context.indexing.llm.protocol import LLMClient
 from doc_context.indexing.observability import observe
 from doc_context.indexing.pdf.reader import Page, PdfSource
@@ -237,7 +238,7 @@ async def meta_processor(
                 max_tokens=settings.pageindex_toc_max_output_tokens,
             )
         except Exception as exc:  # noqa: BLE001
-            logger.warning("toc_transformer failed: {}; cascade will retry", exc)
+            logger.warning("toc_transformer failed: {}; cascade will retry", safe_error(exc))
 
     extraction_failed = False
     try:
@@ -476,7 +477,7 @@ async def tree_parser(
         toc_check_page_num=settings.pageindex_toc_check_page_num,
         llm=llm,
     )
-    logger.info("toc_detection: {}", toc_detection)
+    logger.debug("toc_detection: {}", toc_detection)
 
     if (
         toc_detection.toc_content

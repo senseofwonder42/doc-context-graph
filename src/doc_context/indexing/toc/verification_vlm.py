@@ -5,6 +5,7 @@ from typing import Any
 
 from loguru import logger
 
+from doc_context.indexing.llm.errors import safe_error
 from doc_context.indexing.llm.protocol import ContentPart, LLMClient
 from doc_context.indexing.observability import observe
 from doc_context.indexing.pdf.reader import Page, PdfSource
@@ -135,7 +136,9 @@ async def fix_incorrect_toc_with_vlm(
     fixed = 0
     for item, result in zip(incorrect_results, raw_results, strict=False):
         if isinstance(result, BaseException):
-            logger.error("fix_incorrect_toc_with_vlm error for {}: {}", item["title"], result)
+            logger.error(
+                "fix_incorrect_toc_with_vlm error for {}: {}", item["title"], safe_error(result)
+            )
             still_invalid.append(item)
         elif result["is_valid"]:
             li = result["list_index"]

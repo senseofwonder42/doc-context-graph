@@ -6,6 +6,7 @@ from typing import Any
 
 from loguru import logger
 
+from doc_context.indexing.llm.errors import safe_error
 from doc_context.indexing.llm.protocol import LLMClient
 from doc_context.indexing.observability import observe
 from doc_context.indexing.prompts import render
@@ -112,7 +113,7 @@ async def generate_summaries_for_structure(
         results = await asyncio.gather(*(_summarize(n) for n in nodes), return_exceptions=True)
         for entry, node in zip(results, nodes, strict=True):
             if isinstance(entry, BaseException):
-                logger.error("summary failed for {}: {}", node.get("title"), entry)
+                logger.error("summary failed for {}: {}", node.get("title"), safe_error(entry))
                 node["summary"] = ""
             else:
                 _, summary = entry

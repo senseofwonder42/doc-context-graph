@@ -31,9 +31,15 @@ class Settings(BaseSettings):
     environment: Literal["local", "test", "dev", "preprod", "prod"] = "local"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
 
-    # LLM client (OpenAI-compatible backend: OpenRouter, vLLM, ...). Must support vision
-    # if any VLM feature is enabled.
+    # LLM backend.
+    # "openai_compatible": plain OpenAI-style HTTP API (OpenRouter, vLLM, ...) with LLM_API_KEY.
+    # "cnp": CNP Assurances LLM gateway (OAuth2 + cnp-worker), see README.
+    llm_provider: Literal["openai_compatible", "cnp"] = "openai_compatible"
+    # Model used for text calls; must support vision if no llm_vision_model is set and a
+    # VLM feature is enabled.
     llm_model: str = "google/gemini-2.5-flash"
+    # Optional dedicated model for calls carrying images (TOC fallback, transcription, ask_pages).
+    llm_vision_model: str | None = None
     llm_base_url: str = "https://openrouter.ai/api/v1"
     llm_api_key: SecretStr | None = None
     llm_max_retries: int = 10
@@ -41,6 +47,24 @@ class Settings(BaseSettings):
     llm_temperature: float = 0.0
     llm_max_output_tokens: int = 4096
     llm_timeout: float = 120.0
+
+    # CNP gateway (llm_provider="cnp"). Secrets come from CNP_CLIENT_ID / CNP_CLIENT_SECRET;
+    # the gateway URL from LAB_CONFIG__* variables read by cnp-worker (put them in .env).
+    cnp_client_id: SecretStr | None = None
+    cnp_client_secret: SecretStr | None = None
+    cnp_token_endpoint: str = (
+        "https://idg-dev.intranet.cnp.fr:443/idg/oauth2/realms/root/realms/cnptech/access_token"
+    )
+    cnp_scopes: list[str] = ["data_science.llm"]
+    cnp_concurrency: int = 3
+    cnp_retries: int = 3
+    cnp_retry_delay_s: float = 2.0
+    cnp_sdk_max_retries: int = 2
+    cnp_timeout: float = 600.0
+    # The validated setup sends neither temperature nor an output limit. Enable them only
+    # if the gateway/model accepts them (recent Azure models expect max_completion_tokens).
+    cnp_max_tokens_param: Literal["none", "max_tokens", "max_completion_tokens"] = "none"
+    cnp_send_temperature: bool = False
 
     # PageIndex pipeline tuning
     pageindex_toc_check_page_num: int = 20

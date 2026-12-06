@@ -28,7 +28,12 @@ fallbacks, stable sections, vocabulary, section graph) and expose it as a **Pyth
 
 ## Conventions
 
-- Python ≥3.12, line length 105, all functions annotated (ruff ANN), pathlib (PTH).
+- Python ≥3.11 (CNP internal packages require 3.11), line length 105, all functions annotated (ruff ANN), pathlib (PTH).
 - Settings only via `doc_context.core.config.Settings` (env > .env > config.yaml > defaults).
+- Never log LLM exception messages (may echo business data): use
+  `doc_context.indexing.llm.errors.safe_error(exc)`. Document content only at DEBUG.
+- LLM backends: `indexing/llm/openai_compatible_client.py`, `indexing/llm/cnp_gateway_client.py`
+  (CNP gateway: instructor JSON mode, string system messages, transient-only retries),
+  selected by `llm_provider` in `indexing/llm/factory.py`.
 - Section ids must stay content-derived (never tree-position based).
 - Everything after indexing must stay deterministic and cheap unless explicitly LLM-backed.

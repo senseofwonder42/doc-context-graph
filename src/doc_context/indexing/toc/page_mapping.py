@@ -8,6 +8,7 @@ from typing import Any
 
 from loguru import logger
 
+from doc_context.indexing.llm.errors import safe_error
 from doc_context.indexing.llm.protocol import LLMClient
 from doc_context.indexing.observability import observe
 from doc_context.indexing.pdf.reader import Page
@@ -300,7 +301,7 @@ async def process_none_page_numbers(
     resolutions = await asyncio.gather(*tasks, return_exceptions=True)
     for res in resolutions:
         if isinstance(res, BaseException):
-            logger.error("process_none_page_numbers error: {}", res)
+            logger.error("process_none_page_numbers error: {}", safe_error(res))
             continue
         i, physical_index = res
         if physical_index is not None:
@@ -329,7 +330,7 @@ async def process_toc_with_page_numbers(
         toc_with_page_number = toc_transformer(toc_content, llm=llm, max_tokens=toc_max_output_tokens)
     else:
         toc_with_page_number = copy.deepcopy(toc_transformed)
-    logger.info("toc_transformer: {}", toc_with_page_number)
+    logger.debug("toc_transformer: {}", toc_with_page_number)
 
     toc_no_page_number = remove_page_number(copy.deepcopy(toc_with_page_number))
 
@@ -356,12 +357,12 @@ async def process_toc_with_page_numbers(
     logger.info("offset sampling {}/{} entries", len(sample), len(toc_no_page_number_list))
 
     toc_with_pi = toc_index_extractor(sample, main_content, llm=llm)
-    logger.info("toc_with_physical_index: {}", toc_with_pi)
+    logger.debug("toc_with_physical_index: {}", toc_with_pi)
 
     toc_with_pi = convert_physical_index_to_int(toc_with_pi)
 
     matching_pairs = extract_matching_page_pairs(toc_with_page_number, toc_with_pi, start_page_index)
-    logger.info("matching_pairs: {}", matching_pairs)
+    logger.debug("matching_pairs: {}", matching_pairs)
 
     offset = calculate_page_offset(matching_pairs) if len(matching_pairs) >= 3 else None
     logger.info("offset: {}", offset)
@@ -397,7 +398,7 @@ def process_toc_no_page_numbers(
         toc_content_list = toc_transformer(toc_content, llm=llm, max_tokens=toc_max_output_tokens)
     else:
         toc_content_list = copy.deepcopy(toc_transformed)
-    logger.info("toc_transformer: {}", toc_content_list)
+    logger.debug("toc_transformer: {}", toc_content_list)
 
     groups = page_list_to_group_text(pages, max_tokens=max_tokens, start_index=start_index)
     logger.info("process_toc_no_page_numbers: {} groups", len(groups))

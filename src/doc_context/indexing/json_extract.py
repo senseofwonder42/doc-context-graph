@@ -3,6 +3,8 @@ from typing import Any
 
 from loguru import logger
 
+from doc_context.indexing.llm.errors import safe_error
+
 
 def get_json_content(response: str) -> str:
     """Extract JSON content by removing markdown code fences.
@@ -56,7 +58,7 @@ def extract_json(content: str) -> Any:  # noqa: ANN401
 
         return json.loads(json_content)
     except json.JSONDecodeError as exc:
-        logger.error("Failed to extract JSON: {}", exc)
+        logger.error("Failed to extract JSON: {}", safe_error(exc))
         try:
             json_content = json_content.replace(",]", "]").replace(",}", "}")
             return json.loads(json_content)

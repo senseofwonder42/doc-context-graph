@@ -15,6 +15,7 @@ from loguru import logger
 
 from doc_context.collection.sections import flatten_structure
 from doc_context.collection.store import CollectionStore, now_iso
+from doc_context.indexing.llm.errors import safe_error
 from doc_context.indexing.llm.protocol import ContentPart, LLMClient, Message
 from doc_context.indexing.pdf.reader import Page
 from doc_context.indexing.pdf.renderer import image_part, render_pages
@@ -91,7 +92,7 @@ async def extract_pages(
     done: list[int] = []
     for result in await asyncio.gather(*(one(i) for i in empty), return_exceptions=True):
         if isinstance(result, BaseException):
-            logger.warning("{}: VLM transcription failed: {}", pdf.name, result)
+            logger.warning("{}: VLM transcription failed: {}", pdf.name, safe_error(result))
             continue
         idx, text = result
         if text:
@@ -206,8 +207,9 @@ async def build_collection(
                     pdf, store=store, llm=llm, settings=settings, sha256=sha, doc_id=doc_id
                 )
             except Exception as exc:  # noqa: BLE001
-                logger.exception("indexing failed for {}", pdf.name)
-                report.failed[doc_id] = f"{type(exc).__name__}: {exc}"
+                # never log the exception text: it may echo document content
+                logger.error("indexing failed for {}: {}", pdf.name, safe_error(exc))
+                report.failed[doc_id] = safe_error(exc)
                 if on_progress:
                     on_progress(pdf.name, "failed")
                 return

@@ -28,13 +28,57 @@ PDFs ──► doc-context build ──► collection/ ──► DocContext (bib
 
 ```bash
 uv sync
-cp .env.example .env      # renseigner LLM_API_KEY (modèle compatible vision)
+cp .env.example .env      # LLM_API_KEY, ou les variables CNP (voir plus bas)
 ```
 
 Dans le projet de diagnostic, ajouter la dépendance :
 
 ```bash
 uv add "doc-context-graph @ git+https://github.com/senseofwonder42/doc-context-graph"
+```
+
+### Passerelle LLM CNP Assurances
+
+Le client `CnpGatewayClient` (`llm_provider: cnp`) passe par la passerelle Kong du Lab data
+science. Il s'appuie sur les librairies internes `cnp-oauth-utils` et `cnp-worker`.
+
+```bash
+# dans le projet qui utilise la bibliothèque (Python 3.11, registre Nexus CNP configuré)
+uv add cnp-oauth-utils==1.2.8 cnp-worker==5.9.3
+uv add "doc-context-graph[cnp] @ git+https://github.com/senseofwonder42/doc-context-graph"
+```
+
+Dans `.env` (voir `.env.example`) : `LLM_PROVIDER=cnp`, `CNP_CLIENT_ID`, `CNP_CLIENT_SECRET`,
+les variables `LAB_CONFIG__*` et le bundle de certificats. Dans `config.yaml` : `llm_model` et
+`llm_vision_model`, par exemple `dl-gpt-6-astra-2026-09-03` pour les deux, puisque ce modèle
+est aussi un VLM.
+
+Ce que le client prend en charge :
+
+- **Ordre de chargement** : le `.env` est chargé avant de créer `LlmHandler`, qui lit ses
+  variables `LAB_CONFIG__*` au moment où il est créé.
+- **Sorties structurées** : elles passent par `instructor` en `Mode.JSON`, le mode tools étant
+  refusé par la passerelle.
+- **Messages system** : ils sont toujours convertis en chaîne, y compris ceux qu'`instructor`
+  génère pour une requête qui contient une image.
+- **Choix du modèle** : les appels qui contiennent une image partent sur `llm_vision_model`.
+- **Concurrence et reprises** : `cnp_concurrency` appels au plus en parallèle (3 par défaut).
+  Seules les erreurs transitoires (429, 502, 503, 504, timeouts) sont reprises, avec un backoff
+  exponentiel.
+- **Paramètres envoyés** : ni `temperature` ni limite de tokens, comme dans la configuration
+  validée chez vous. On peut les activer avec `cnp_send_temperature` et `cnp_max_tokens_param`.
+- **Journaux** : on n'y écrit **jamais le texte d'une exception LLM**, qui peut contenir des
+  données métier, mais seulement son type et son statut HTTP. Cette règle vaut pour toute la
+  bibliothèque, pipeline PageIndex compris. Les extraits de table des matières ne sont plus
+  écrits qu'au niveau DEBUG.
+
+Si l'on passe déjà un client configuré à `DocContext(..., llm=...)` ou à `build(...)`, aucun
+réglage n'est nécessaire. On peut aussi construire le client soi-même :
+
+```python
+from doc_context.indexing.llm.cnp_gateway_client import CnpGatewayClient
+client = CnpGatewayClient(model="dl-gpt-6-astra-2026-09-03",
+                          client_factory=lambda use_async: get_client(use_async))  # ton get_client existant
 ```
 
 ## Construire la collection

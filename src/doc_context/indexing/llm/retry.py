@@ -5,6 +5,8 @@ from typing import TypeVar
 
 from loguru import logger
 
+from doc_context.indexing.llm.errors import safe_error
+
 T = TypeVar("T")
 
 
@@ -42,7 +44,7 @@ def with_retries(
                 "LLM call failed (attempt {}/{}): {}",
                 attempt + 1,
                 attempts,
-                exc,
+                safe_error(exc),
             )
             if attempt < attempts - 1:
                 time.sleep(delay_s)
@@ -83,7 +85,7 @@ async def awith_retries(
                 "Async LLM call failed (attempt {}/{}): {}",
                 attempt + 1,
                 attempts,
-                exc,
+                safe_error(exc),
             )
             if attempt < attempts - 1:
                 await asyncio.sleep(delay_s)
