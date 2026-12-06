@@ -35,7 +35,8 @@ pageindex_add_doc_description: true
 pageindex_vision_mode: fallback
 pageindex_vision_dpi: 144
 pageindex_vision_fallback_threshold: 0.6
-pageindex_vision_max_images_per_call: 1
+pageindex_vision_max_images_per_call: 4   # consecutive pages per VLM call (fewer calls, cross-page context)
+pageindex_vision_concurrency: 4           # parallel VLM structure calls per document (capped by cnp_concurrency)
 
 # VLM transcription of pages before PageIndex:
 #   off   : text extracted from the PDF only

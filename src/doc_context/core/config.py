@@ -84,8 +84,13 @@ class Settings(BaseSettings):
     pageindex_vision_mode: Literal["off", "fallback"] = "off"
     pageindex_vision_dpi: int = 144
     pageindex_vision_fallback_threshold: float = 0.6
-    # Some providers cap images-per-prompt (e.g. OpenRouter→Nvidia: 10).
-    pageindex_vision_max_images_per_call: int = 1
+    # Pages sent per VLM call when rebuilding structure / locating titles. Several
+    # consecutive pages give the model context (headings flowing across pages) and fewer
+    # calls. Some providers cap images per prompt (e.g. OpenRouter→Nvidia: 10).
+    pageindex_vision_max_images_per_call: int = 4
+    # VLM structure re-extraction calls in flight per document (the LLM client may cap
+    # further, e.g. cnp_concurrency).
+    pageindex_vision_concurrency: int = 4
 
     # VLM transcription of pages before PageIndex.
     # "off": extracted text only; "empty": transcribe pages with less than

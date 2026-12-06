@@ -104,6 +104,8 @@ Tous les réglages sont dans `config.yaml`, surchargeables par variables d'envir
 | `pageindex_vision_mode: fallback` | Logique reprise de `rag_pageindex` : quand un titre de la table des matières ne peut pas être localisé dans le texte, ou que l'extraction sans table des matières échoue à la vérification, les pages sont rendues en image et envoyées au VLM. |
 | `vlm_transcribe_pages: empty` | Les pages sans texte extractible (scans, pages-images, moins de `vlm_transcribe_min_chars` caractères) sont **transcrites par le VLM avant PageIndex**. L'arbre, la recherche et le graphe fonctionnent donc aussi sur les scans. |
 | `vlm_transcribe_pages: all` | **Toutes les pages** sont transcrites par le VLM : tableaux en markdown, schémas décrits, mises en page mixtes. Cela fait un appel VLM par page, à budgéter sur une grosse collection ; c'est fait une fois, car un document inchangé n'est pas réindexé. Une page dont la transcription échoue garde son texte extrait. |
+| `pageindex_vision_max_images_per_call: 4` | Nombre de pages consécutives envoyées dans chaque appel VLM de structure : reconstruction de l'arbre, localisation des titres. Il y a moins d'appels, et le modèle voit les titres qui se poursuivent d'une page à l'autre. |
+| `pageindex_vision_concurrency: 4` | Nombre d'appels VLM de reconstruction lancés en parallèle par document. Les résultats sont remis dans l'ordre des pages, et un paquet en échec est ignoré sans bloquer les autres. |
 | `copy_source_pdfs: true` | Le PDF est copié dans la collection, ce qui permet `DocContext.ask_pages()` (questions posées au VLM sur les images des pages : tableaux, schémas). |
 
 Les pages transcrites sont listées dans `DocumentInfo.transcribed_pages`. Pour ces pages,
@@ -113,6 +115,14 @@ PDF, pas de la transcription. `locate_chunk` cherche donc dans les deux versions
 l'origine d'un chunk même quand la page a été transcrite par le VLM.
 
 Pour passer une collection existante en mode `all`, il faut la réindexer avec `--force`.
+
+**Parallélisme.** Les appels LLM et VLM sont asynchrones à tous les niveaux : plusieurs
+documents à la fois (`index_concurrency`), pages transcrites en parallèle
+(`vlm_transcribe_concurrency`), paquets de reconstruction de structure en parallèle
+(`pageindex_vision_concurrency`), titres à relocaliser et résumés de sections en parallèle.
+Le plafond effectif reste celui du client LLM : avec la passerelle CNP, `cnp_concurrency`
+limite le nombre total de requêtes simultanées dans le processus. C'est le réglage à augmenter
+en premier si la passerelle le tolère.
 
 ## Contenu de la collection
 

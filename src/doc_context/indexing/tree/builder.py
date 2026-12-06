@@ -361,6 +361,7 @@ async def meta_processor(
             dpi=settings.pageindex_vision_dpi,
             max_images_per_call=settings.pageindex_vision_max_images_per_call,
             max_output_tokens=settings.pageindex_toc_max_output_tokens,
+            concurrency=settings.pageindex_vision_concurrency,
             llm=llm,
         )
         if vlm_toc:
