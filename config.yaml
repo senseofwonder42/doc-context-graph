@@ -1,0 +1,42 @@
+# Non-secret defaults. Secrets (LLM_API_KEY, LANGFUSE_*) go in .env.
+# Environment variables override this file.
+
+log_level: INFO
+
+# --- LLM / VLM backend (OpenAI-compatible). Must support vision for VLM features.
+llm_model: google/gemini-2.5-flash
+llm_base_url: https://openrouter.ai/api/v1
+llm_max_retries: 3
+llm_temperature: 0.0
+llm_max_output_tokens: 4096
+llm_timeout: 120.0
+
+# --- PageIndex tree construction
+pageindex_toc_check_page_num: 6
+pageindex_max_pages_per_node: 10
+pageindex_max_tokens_per_node: 8000
+pageindex_toc_max_output_tokens: 8000
+pageindex_add_node_summary: true      # summaries feed the outline shown to the diagnostic agent
+pageindex_add_doc_description: true
+
+# VLM fallback when a TOC title cannot be located from text ("off" | "fallback")
+pageindex_vision_mode: fallback
+pageindex_vision_dpi: 144
+pageindex_vision_fallback_threshold: 0.6
+pageindex_vision_max_images_per_call: 1
+
+# VLM transcription of pages with no extractable text (scans) ("off" | "empty")
+vlm_transcribe_pages: empty
+vlm_transcribe_min_chars: 40
+
+# --- Collection
+collection_dir: collection
+index_concurrency: 2
+copy_source_pdfs: true   # needed to render page images later (DocContext.ask_pages)
+
+# --- Graph
+graph_similarity_top_k: 3
+graph_similarity_min_score: 0.2
+graph_llm_relations: false   # LLM typing of candidate links (complements, depends_on, ...)
+graph_llm_max_pairs: 300
+graph_llm_concurrency: 4

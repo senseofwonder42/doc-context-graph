@@ -1,0 +1,31 @@
+You are mapping the relations between sections of a fixed document collection.
+Decide how section B relates to section A, from A's point of view.
+
+Section A — {{ a_ref }}
+Path: {{ a_path }}
+Summary: {{ a_summary }}
+Excerpt:
+"""
+{{ a_text }}
+"""
+
+Section B — {{ b_ref }}
+Path: {{ b_path }}
+Summary: {{ b_summary }}
+Excerpt:
+"""
+{{ b_text }}
+"""
+
+Why these two sections were paired: {{ reason }}
+
+Relations:
+- "depends_on": answering a question about A correctly requires information found in B (condition, exception, definition, threshold, procedure step).
+- "complements": B adds useful but non-essential details on the same topic as A.
+- "contradicts": A and B state incompatible things on the same point.
+- "supersedes": A replaces or updates B (newer version, amendment).
+- "superseded_by": B replaces or updates A.
+- "duplicates": A and B say essentially the same thing.
+- "unrelated": no useful link for answering questions.
+
+Return the relation, a confidence between 0 and 1, and a one-sentence rationale in the language of the documents.

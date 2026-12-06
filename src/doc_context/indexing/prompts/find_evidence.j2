@@ -1,0 +1,28 @@
+You help diagnose a RAG system on a fixed document collection. Find the sections that
+contain the information needed to answer the question{% if answer %} with the expected answer{% endif %}.
+
+Question: {{ question }}
+{% if answer %}
+Expected answer: {{ answer }}
+{% endif %}
+
+Candidate sections (id | document | path | pages | summary):
+{% for c in candidates %}
+- {{ c.id }} | {{ c.doc }} | {{ c.path }} | p.{{ c.pages }} | {{ c.summary }}
+{% endfor %}
+
+{% if excerpts %}
+Excerpts of the best lexical matches:
+{% for e in excerpts %}
+[{{ e.id }}]
+"""
+{{ e.text }}
+"""
+{% endfor %}
+{% endif %}
+
+Select the minimal set of section ids (from the candidates only) that together contain the
+evidence. Prefer the most specific (deepest) sections. If the answer needs several sections
+(e.g. a rule and its exception, or a definition elsewhere), include all of them. If none of the
+candidates contains the evidence, return an empty list.
+For each section, say in one sentence what piece of evidence it provides.
