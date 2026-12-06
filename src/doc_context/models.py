@@ -39,6 +39,8 @@ class Section(BaseModel):
     summary: str | None = None
     text: str = ""  # best-effort text of the section, subsections included
     own_text: str = ""  # text before the first subsection
+    # PDF-extracted own text, only when pages were VLM-transcribed (used to locate chunks)
+    raw_own_text: str = ""
 
 
 class SectionRef(BaseModel):

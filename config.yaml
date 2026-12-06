@@ -37,9 +37,13 @@ pageindex_vision_dpi: 144
 pageindex_vision_fallback_threshold: 0.6
 pageindex_vision_max_images_per_call: 1
 
-# VLM transcription of pages with no extractable text (scans) ("off" | "empty")
+# VLM transcription of pages before PageIndex:
+#   off   : text extracted from the PDF only
+#   empty : pages with < vlm_transcribe_min_chars extracted characters (scans)
+#   all   : every page (tables, figures, mixed layouts) — one VLM call per page
 vlm_transcribe_pages: empty
 vlm_transcribe_min_chars: 40
+vlm_transcribe_concurrency: 4   # per document; the CNP client also caps global concurrency
 
 # --- Collection
 collection_dir: collection

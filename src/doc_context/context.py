@@ -299,7 +299,8 @@ class DocContext:
         if self._shingle_index is None:
             index: dict[int, set[str]] = defaultdict(set)
             for s in self._sections.values():
-                sh = shingles(s.own_text)
+                # chunks come from PDF extraction: also match the raw text of VLM pages
+                sh = shingles(s.own_text) | (shingles(s.raw_own_text) if s.raw_own_text else set())
                 self._shingle_counts[s.id] = len(sh)
                 for h in sh:
                     index[h].add(s.id)

@@ -102,8 +102,17 @@ Tous les réglages sont dans `config.yaml`, surchargeables par variables d'envir
 | Réglage | Effet |
 |---|---|
 | `pageindex_vision_mode: fallback` | Logique reprise de `rag_pageindex` : quand un titre de la table des matières ne peut pas être localisé dans le texte, ou que l'extraction sans table des matières échoue à la vérification, les pages sont rendues en image et envoyées au VLM. |
-| `vlm_transcribe_pages: empty` | Les pages sans texte extractible (scans, pages-images) sont **transcrites par le VLM avant PageIndex**. L'arbre, la recherche et le graphe fonctionnent donc aussi sur les scans. Les pages transcrites sont listées dans `DocumentInfo.transcribed_pages`. |
+| `vlm_transcribe_pages: empty` | Les pages sans texte extractible (scans, pages-images, moins de `vlm_transcribe_min_chars` caractères) sont **transcrites par le VLM avant PageIndex**. L'arbre, la recherche et le graphe fonctionnent donc aussi sur les scans. |
+| `vlm_transcribe_pages: all` | **Toutes les pages** sont transcrites par le VLM : tableaux en markdown, schémas décrits, mises en page mixtes. Cela fait un appel VLM par page, à budgéter sur une grosse collection ; c'est fait une fois, car un document inchangé n'est pas réindexé. Une page dont la transcription échoue garde son texte extrait. |
 | `copy_source_pdfs: true` | Le PDF est copié dans la collection, ce qui permet `DocContext.ask_pages()` (questions posées au VLM sur les images des pages : tableaux, schémas). |
+
+Les pages transcrites sont listées dans `DocumentInfo.transcribed_pages`. Pour ces pages,
+`pages.json` conserve aussi le texte extrait du PDF (`pdf_text`), et chaque section en garde
+une copie (`raw_own_text`). La raison : les chunks de la RAG métier viennent de l'extraction
+PDF, pas de la transcription. `locate_chunk` cherche donc dans les deux versions, et retrouve
+l'origine d'un chunk même quand la page a été transcrite par le VLM.
+
+Pour passer une collection existante en mode `all`, il faut la réindexer avec `--force`.
 
 ## Contenu de la collection
 

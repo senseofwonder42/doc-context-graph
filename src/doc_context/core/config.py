@@ -87,10 +87,12 @@ class Settings(BaseSettings):
     # Some providers cap images-per-prompt (e.g. OpenRouter→Nvidia: 10).
     pageindex_vision_max_images_per_call: int = 1
 
-    # VLM transcription of pages whose extracted text is (almost) empty, e.g. scans.
-    # "off": keep the extracted text; "empty": transcribe pages below the threshold.
-    vlm_transcribe_pages: Literal["off", "empty"] = "off"
+    # VLM transcription of pages before PageIndex.
+    # "off": extracted text only; "empty": transcribe pages with less than
+    # vlm_transcribe_min_chars extracted characters (scans); "all": transcribe every page.
+    vlm_transcribe_pages: Literal["off", "empty", "all"] = "off"
     vlm_transcribe_min_chars: int = 40
+    vlm_transcribe_concurrency: int = 4
 
     # Collection building
     collection_dir: Path = Path("collection")

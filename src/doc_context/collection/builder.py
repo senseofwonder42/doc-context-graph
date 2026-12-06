@@ -18,7 +18,7 @@ from doc_context.collection.store import CollectionStore, now_iso
 from doc_context.indexing.llm.errors import safe_error
 from doc_context.indexing.llm.protocol import ContentPart, LLMClient, Message
 from doc_context.indexing.pdf.reader import Page
-from doc_context.indexing.pdf.renderer import image_part, render_pages
+from doc_context.indexing.pdf.renderer import image_part, render_page
 from doc_context.indexing.pipeline import apage_index
 from doc_context.indexing.prompts import render
 from doc_context.text import strip_accents
@@ -65,40 +65,63 @@ async def extract_pages(
     *,
     llm: LLMClient,
     settings: Settings,
-) -> tuple[list[str], list[int]]:
-    """Text of every page; pages with too little text are transcribed by the VLM if enabled.
+) -> tuple[list[str], list[str], list[int]]:
+    """Text of every page, possibly transcribed by the VLM.
+
+    Modes (``settings.vlm_transcribe_pages``):
+
+    - ``off``: text extracted from the PDF only;
+    - ``empty``: pages with less than ``vlm_transcribe_min_chars`` extracted characters
+      (scans) are transcribed by the VLM;
+    - ``all``: every page is transcribed by the VLM (tables, figures, mixed layouts).
+
+    A page whose transcription fails or comes back empty keeps its extracted text.
+    Pages are rendered one at a time, so memory stays flat on long documents.
 
     Returns:
-        (page texts, 1-based indices of VLM-transcribed pages)
+        (page texts used downstream, page texts extracted from the PDF,
+         1-based indices of VLM-transcribed pages)
     """
     with pdf.open("rb") as f:
         reader = PyPDF2.PdfReader(f)
-        texts = [page.extract_text() or "" for page in reader.pages]
+        pdf_texts = [page.extract_text() or "" for page in reader.pages]
+    texts = list(pdf_texts)
 
-    if settings.vlm_transcribe_pages == "off":
-        return texts, []
-    empty = [i + 1 for i, t in enumerate(texts) if len(t.strip()) < settings.vlm_transcribe_min_chars]
-    if not empty:
-        return texts, []
+    mode = settings.vlm_transcribe_pages
+    if mode == "off":
+        return texts, pdf_texts, []
+    if mode == "all":
+        targets = list(range(1, len(texts) + 1))
+    else:
+        targets = [
+            i + 1 for i, t in enumerate(texts) if len(t.strip()) < settings.vlm_transcribe_min_chars
+        ]
+    if not targets:
+        return texts, pdf_texts, []
 
-    logger.info("{}: transcribing {} page(s) with the VLM", pdf.name, len(empty))
-    images = render_pages(pdf, empty, dpi=settings.pageindex_vision_dpi)
-    sem = asyncio.Semaphore(4)
+    logger.info("{}: transcribing {}/{} page(s) with the VLM", pdf.name, len(targets), len(texts))
+    sem = asyncio.Semaphore(max(1, settings.vlm_transcribe_concurrency))
 
     async def one(idx: int) -> tuple[int, str]:
         async with sem:
-            return idx, await _transcribe_page(llm, images[idx])
+            # rendered in the event loop thread: PyMuPDF is not thread-safe
+            png = render_page(pdf, idx, dpi=settings.pageindex_vision_dpi)
+            return idx, await _transcribe_page(llm, png)
 
     done: list[int] = []
-    for result in await asyncio.gather(*(one(i) for i in empty), return_exceptions=True):
+    failed = 0
+    for result in await asyncio.gather(*(one(i) for i in targets), return_exceptions=True):
         if isinstance(result, BaseException):
+            failed += 1
             logger.warning("{}: VLM transcription failed: {}", pdf.name, safe_error(result))
             continue
         idx, text = result
         if text:
             texts[idx - 1] = text
             done.append(idx)
-    return texts, sorted(done)
+    if failed:
+        logger.warning("{}: {} page(s) kept their extracted text after VLM failure", pdf.name, failed)
+    return texts, pdf_texts, sorted(done)
 
 
 async def index_document(
@@ -111,7 +134,7 @@ async def index_document(
     doc_id: str,
 ) -> None:
     """Run PageIndex (with VLM fallbacks) on one PDF and persist the results."""
-    texts, transcribed = await extract_pages(pdf, llm=llm, settings=settings)
+    texts, pdf_texts, transcribed = await extract_pages(pdf, llm=llm, settings=settings)
     pages = [Page(text=t, token_length=llm.count_tokens(t)) for t in texts]
     # Summaries are what the diagnostic agent reads in outlines: force them on.
     run_settings = settings.model_copy(
@@ -123,7 +146,11 @@ async def index_document(
     store.save_pages(
         doc_id,
         [
-            {"page": i + 1, "text": t, "source": "vlm" if (i + 1) in transcribed else "pdf"}
+            # pdf_text is kept for VLM pages: the RAG's chunks come from PDF extraction,
+            # so chunk location must also match against it.
+            {"page": i + 1, "text": t, "source": "vlm", "pdf_text": pdf_texts[i]}
+            if (i + 1) in transcribed
+            else {"page": i + 1, "text": t, "source": "pdf"}
             for i, t in enumerate(texts)
         ],
     )
@@ -228,7 +255,16 @@ def build_sections(store: CollectionStore) -> list[Section]:
         if not store.has_document(doc.doc_id):
             continue
         structure = store.load_structure(doc.doc_id).get("structure", [])
-        pages = [p["text"] for p in store.load_pages(doc.doc_id)]
-        sections.extend(flatten_structure(doc.doc_id, structure, pages))
+        page_records = store.load_pages(doc.doc_id)
+        pages = [p["text"] for p in page_records]
+        doc_sections = flatten_structure(doc.doc_id, structure, pages)
+        if any("pdf_text" in p for p in page_records):
+            # Same tree sliced on the PDF-extracted text: section ids depend only on the
+            # tree, so both slicings align one to one.
+            raw_pages = [p.get("pdf_text", p["text"]) for p in page_records]
+            raw = flatten_structure(doc.doc_id, structure, raw_pages)
+            for sec, raw_sec in zip(doc_sections, raw, strict=True):
+                sec.raw_own_text = raw_sec.own_text
+        sections.extend(doc_sections)
     store.save_sections(sections)
     return sections
