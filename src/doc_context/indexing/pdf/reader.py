@@ -1,16 +1,15 @@
+"""PDF text extraction with PyMuPDF (the only PDF library of the project)."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
-from typing import Literal
 
 import pymupdf
-import PyPDF2
 
 from doc_context.indexing.llm.protocol import LLMClient
 
-PdfParser = Literal["PyPDF2", "PyMuPDF"]
 PdfSource = str | Path | BytesIO
 
 
@@ -23,57 +22,39 @@ class Page:
 
 
 def _sanitize_filename(filename: str, replacement: str = "-") -> str:
-    """Replace forward slashes in filename with a safe replacement character.
-
-    Args:
-        filename: Original filename.
-        replacement: Character to replace slashes with (default "-").
-
-    Returns:
-        Filename with slashes removed.
-    """
+    """Replace forward slashes in filename with a safe replacement character."""
     return filename.replace("/", replacement)
+
+
+def open_pdf(source: PdfSource) -> pymupdf.Document:
+    """Open a PDF from a path or an in-memory buffer."""
+    if isinstance(source, BytesIO):
+        return pymupdf.open(stream=source.getvalue(), filetype="pdf")
+    return pymupdf.open(str(source))
 
 
 def get_pdf_name(source: PdfSource) -> str:
     """Best-effort filename for a PDF; reads metadata for BytesIO inputs."""
     if isinstance(source, (str, Path)):
         return Path(source).name
-    pdf_reader = PyPDF2.PdfReader(source)
-    meta = pdf_reader.metadata
-    title = meta.title if meta and meta.title else "Untitled"
+    with open_pdf(source) as doc:
+        title = (doc.metadata or {}).get("title") or "Untitled"
     return _sanitize_filename(title)
 
 
-def read_pages(
-    source: PdfSource,
-    *,
-    llm: LLMClient,
-    parser: PdfParser = "PyPDF2",
-) -> list[Page]:
+def extract_page_texts(source: PdfSource) -> list[str]:
+    """Text of every page, in the PDF content order.
+
+    `sort=True` is deliberately not used: it sorts lines across the full page width and
+    interleaves columns of multi-column layouts.
+    """
+    with open_pdf(source) as doc:
+        return [page.get_text("text") for page in doc]
+
+
+def read_pages(source: PdfSource, *, llm: LLMClient) -> list[Page]:
     """Extract text + token count for every page."""
-    if parser == "PyPDF2":
-        pdf_reader = PyPDF2.PdfReader(source)
-        return [
-            Page(
-                text=(text := page.extract_text() or ""),
-                token_length=llm.count_tokens(text),
-            )
-            for page in pdf_reader.pages
-        ]
-    if parser == "PyMuPDF":
-        if isinstance(source, BytesIO):
-            doc = pymupdf.open(stream=source, filetype="pdf")
-        else:
-            doc = pymupdf.open(str(source))
-        return [
-            Page(
-                text=(text := page.get_text()),  # type: ignore[attr-defined]
-                token_length=llm.count_tokens(text),
-            )
-            for page in doc  # type: ignore[attr-defined]
-        ]
-    raise ValueError(f"Unsupported PDF parser: {parser}")
+    return [Page(text=t, token_length=llm.count_tokens(t)) for t in extract_page_texts(source)]
 
 
 def get_text_of_pages(

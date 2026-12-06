@@ -28,6 +28,7 @@ fallbacks, stable sections, vocabulary, section graph) and expose it as a **Pyth
 
 ## Conventions
 
+- PDF: PyMuPDF only (`indexing/pdf/reader.py`, native text order, no `sort=True`).
 - Python ≥3.11 (CNP internal packages require 3.11), line length 105, all functions annotated (ruff ANN), pathlib (PTH).
 - Settings only via `doc_context.core.config.Settings` (env > .env > config.yaml > defaults).
 - Never log LLM exception messages (may echo business data): use

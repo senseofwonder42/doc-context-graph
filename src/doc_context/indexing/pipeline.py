@@ -78,7 +78,7 @@ async def apage_index(
         llm: LLM client for extraction and verification.
         settings: Configuration settings for the pipeline.
         pages: Pre-extracted pages (e.g. with VLM transcription of scanned pages).
-            When None, pages are read from `source` with PyPDF2.
+            When None, pages are read from `source` with PyMuPDF.
 
     Returns:
         Dict with 'doc_name', 'structure', and optionally 'doc_description'.
@@ -91,7 +91,7 @@ async def apage_index(
         settings = _default_settings
 
     if pages is None:
-        pages = read_pages(source, llm=llm, parser="PyPDF2")
+        pages = read_pages(source, llm=llm)
     logger.info(
         "page_index: {} pages, {} tokens total",
         len(pages),

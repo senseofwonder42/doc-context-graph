@@ -1,21 +1,18 @@
 from __future__ import annotations
 
 import base64
-from io import BytesIO
 from typing import Iterable
 
 import pymupdf
 
 from doc_context.indexing.llm.protocol import ImageUrl, ImageUrlPart
-from doc_context.indexing.pdf.reader import PdfSource
+from doc_context.indexing.pdf.reader import PdfSource, open_pdf
 
 _MAX_LONG_EDGE_PX = 1568
 
 
 def _open_doc(source: PdfSource) -> pymupdf.Document:
-    if isinstance(source, BytesIO):
-        return pymupdf.open(stream=source, filetype="pdf")
-    return pymupdf.open(str(source))
+    return open_pdf(source)
 
 
 def _render_single(doc: pymupdf.Document, page_index: int, dpi: int) -> bytes:
@@ -34,8 +31,8 @@ def _render_single(doc: pymupdf.Document, page_index: int, dpi: int) -> bytes:
 
 def render_page(source: PdfSource, page_index: int, *, dpi: int = 144) -> bytes:
     """Render a single 1-based page to PNG bytes."""
-    doc = _open_doc(source)
-    return _render_single(doc, page_index, dpi)
+    with _open_doc(source) as doc:
+        return _render_single(doc, page_index, dpi)
 
 
 def render_pages(
@@ -45,8 +42,8 @@ def render_pages(
     dpi: int = 144,
 ) -> dict[int, bytes]:
     """Render multiple 1-based page indices to PNG bytes, keyed by page index."""
-    doc = _open_doc(source)
-    return {idx: _render_single(doc, idx, dpi) for idx in page_indices}
+    with _open_doc(source) as doc:
+        return {idx: _render_single(doc, idx, dpi) for idx in page_indices}
 
 
 def image_part(png_bytes: bytes) -> ImageUrlPart:

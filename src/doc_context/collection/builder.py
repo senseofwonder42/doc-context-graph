@@ -10,14 +10,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import PyPDF2
 from loguru import logger
 
 from doc_context.collection.sections import flatten_structure
 from doc_context.collection.store import CollectionStore, now_iso
 from doc_context.indexing.llm.errors import safe_error
 from doc_context.indexing.llm.protocol import ContentPart, LLMClient, Message
-from doc_context.indexing.pdf.reader import Page
+from doc_context.indexing.pdf.reader import Page, extract_page_texts
 from doc_context.indexing.pdf.renderer import image_part, render_page
 from doc_context.indexing.pipeline import apage_index
 from doc_context.indexing.prompts import render
@@ -82,9 +81,7 @@ async def extract_pages(
         (page texts used downstream, page texts extracted from the PDF,
          1-based indices of VLM-transcribed pages)
     """
-    with pdf.open("rb") as f:
-        reader = PyPDF2.PdfReader(f)
-        pdf_texts = [page.extract_text() or "" for page in reader.pages]
+    pdf_texts = extract_page_texts(pdf)
     texts = list(pdf_texts)
 
     mode = settings.vlm_transcribe_pages
